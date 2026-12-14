@@ -197,6 +197,30 @@ WHERE order_status = 'delivered'
 -- (comparaison des jours, sans les heures). Les 8 commandes livrées sans date
 -- de réception sont exclues (décision n°4).
 
+-- Q5 (complément) : délai moyen et % de retard par État
+SELECT c.customer_state AS etat,
+       COUNT(*) AS nb_livrees,
+       ROUND(AVG(DATE(o.order_delivered_customer_date) - DATE(o.order_purchase_timestamp)), 1) AS delai_moyen,
+       ROUND(SUM(CASE WHEN DATE(o.order_delivered_customer_date) > DATE(o.order_estimated_delivery_date)
+                      THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2) AS pct_retard
+FROM customers c
+JOIN orders o ON c.customer_id = o.customer_id
+WHERE o.order_status = 'delivered'
+  AND o.order_delivered_customer_date IS NOT NULL
+GROUP BY etat
+ORDER BY pct_retard DESC;
+
+-- Interprétation (retard par État) :
+-- Les États du Nord-Est ont le plus de retard : 21,41 % pour AL,
+-- 17,43 % pour MA et 15,22 % pour SE.
+-- São Paulo est l'un des États les plus fiables : seulement 4,49 % de retard,
+-- et le délai le plus court du pays (8,7 jours en moyenne).
+-- Rio de Janeiro, pourtant voisin de São Paulo, a 12,11 % de retard :
+-- avec 12 350 commandes, c'est environ 1 500 clients touchés.
+-- Les États du Nord (AM, AP, RO, AC) ont des délais longs mais peu de retards,
+-- probablement car les dates promises y sont plus lointaines.
+-- Prudence : certains États ont très peu de commandes (RR : 41).
+
 -- Q6 : note moyenne des commandes à l'heure et en retard
 SELECT CASE WHEN DATE(o.order_delivered_customer_date) > DATE(o.order_estimated_delivery_date)
             THEN 'en_retard'
@@ -217,7 +241,8 @@ GROUP BY statut_livraison;
 -- Interprétation Q6 :
 -- Les commandes livrées en retard reçoivent une note moyenne de 2,27/5,
 -- contre 4,29/5 pour celles livrées à l'heure, soit 2 points de moins.
--- 6,77 % des commandes livrées arrivent en retard.
+-- 6,77 % des commandes livrées arrivent en retard, surtout dans les États
+-- du Nord-Est (jusqu'à 21,41 % en AL) et à Rio de Janeiro (12,11 %).
 -- Les retards sont donc fortement associés à l'insatisfaction des clients.
--- Remarque : 153 commandes en retard sans avis ne sont pas comptées
--- (le JOIN ne garde que les commandes qui ont au moins un avis).
+-- Remarque : 153 commandes en retard sans avis ne sont pas comptées.
+
