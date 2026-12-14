@@ -154,3 +154,70 @@ ORDER BY nb_paiements DESC;
 -- Les bons d'achat (voucher) représentent 5,56 % des paiements mais seulement
 -- 2,37 % du montant : ce sont surtout de petits montants.
 -- Anomalie : 3 paiements "not_defined" à 0,00 euro (décision n°9).
+
+-- Q5 (étape 1) : délai de livraison de quelques commandes
+SELECT order_id,
+       order_purchase_timestamp,
+       order_delivered_customer_date,
+       DATE(order_delivered_customer_date) - DATE(order_purchase_timestamp) AS delai_jours
+FROM orders
+WHERE order_status = 'delivered'
+  AND order_delivered_customer_date IS NOT NULL
+LIMIT 10;
+
+-- Q5 (étape 2) : délai moyen de livraison, en jours
+SELECT ROUND(AVG(DATE(order_delivered_customer_date) - DATE(order_purchase_timestamp)), 1) AS delai_moyen
+FROM orders
+WHERE order_status = 'delivered'
+  AND order_delivered_customer_date IS NOT NULL;
+
+-- Q5 (étape 3) : nombre et % de commandes livrées en retard
+SELECT COUNT(*) AS nb_livrees,
+       SUM(CASE WHEN DATE(order_delivered_customer_date) > DATE(order_estimated_delivery_date)
+                THEN 1 ELSE 0 END) AS nb_retard,
+       ROUND(SUM(CASE WHEN DATE(order_delivered_customer_date) > DATE(order_estimated_delivery_date)
+                      THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2) AS pct_retard
+FROM orders
+WHERE order_status = 'delivered'
+  AND order_delivered_customer_date IS NOT NULL;
+
+-- Q5 (complément) : délai promis moyen, comparé au délai réel
+SELECT ROUND(AVG(DATE(order_estimated_delivery_date) - DATE(order_purchase_timestamp)), 1) AS delai_promis_moyen,
+       ROUND(AVG(DATE(order_delivered_customer_date) - DATE(order_purchase_timestamp)), 1) AS delai_reel_moyen
+FROM orders
+WHERE order_status = 'delivered'
+  AND order_delivered_customer_date IS NOT NULL;
+
+-- Interprétation Q5 :
+-- Les commandes sont livrées en moyenne en 12,5 jours,
+-- soit environ deux fois plus vite que le délai promis (24,4 jours en moyenne).
+-- Grâce à cette marge, seulement 6,77 % des commandes livrées arrivent en retard
+-- (6 534 sur 96 470).
+-- Méthode : une commande est en retard si elle est reçue après le jour promis
+-- (comparaison des jours, sans les heures). Les 8 commandes livrées sans date
+-- de réception sont exclues (décision n°4).
+
+-- Q6 : note moyenne des commandes à l'heure et en retard
+SELECT CASE WHEN DATE(o.order_delivered_customer_date) > DATE(o.order_estimated_delivery_date)
+            THEN 'en_retard'
+            ELSE 'a_l_heure'
+       END AS statut_livraison,
+       COUNT(*)                      AS nb_commandes,
+       ROUND(AVG(r.note_commande), 2) AS note_moyenne
+FROM orders o
+JOIN (
+    SELECT order_id, AVG(review_score) AS note_commande
+    FROM order_reviews
+    GROUP BY order_id
+) AS r ON o.order_id = r.order_id
+WHERE o.order_status = 'delivered'
+  AND o.order_delivered_customer_date IS NOT NULL
+GROUP BY statut_livraison;
+
+-- Interprétation Q6 :
+-- Les commandes livrées en retard reçoivent une note moyenne de 2,27/5,
+-- contre 4,29/5 pour celles livrées à l'heure, soit 2 points de moins.
+-- 6,77 % des commandes livrées arrivent en retard.
+-- Les retards sont donc fortement associés à l'insatisfaction des clients.
+-- Remarque : 153 commandes en retard sans avis ne sont pas comptées
+-- (le JOIN ne garde que les commandes qui ont au moins un avis).
