@@ -101,3 +101,10 @@ SELECT COUNT(*) AS nb_jours, MIN(date) AS premier_jour, MAX(date) AS dernier_jou
 FROM v_calendrier;
 -- Résultat : 791 jours, du 2016-09-01 au 2018-10-31
 -- Couvre toute la période des commandes (du 2016-09-04 au 2018-10-17)
+
+-- Contrôle de la note moyenne globale (toutes les commandes notées)
+SELECT ROUND(AVG(note), 2) AS note_moyenne_globale
+FROM v_commandes;
+-- Résultat : 4,09, identique à la mesure "Note moyenne" de Power BI
+-- Plus basse que 4,29 (commandes à l'heure), car elle inclut aussi
+-- les commandes en retard et les commandes non livrées
